@@ -14,8 +14,8 @@ commands:
     usage: /neve <on|off|encher|limpar> [raio]
     permission: lobbyguard.admin
   lobbyguard:
-    description: Administra o lobby (NPC, spawn, lista de jogadores, reload)
-    usage: /lobbyguard <setnpc|removenpc|setspawn|setlista|removelista|reload>
+    description: Administra o lobby (NPC, spawn, lista de jogadores, ranking de kills, reload)
+    usage: /lobbyguard <setnpc|removenpc|setspawn|setlista|removelista|setkills|removekills|resetkills|reload>
     permission: lobbyguard.admin
 permissions:
   lobbyguard.use:

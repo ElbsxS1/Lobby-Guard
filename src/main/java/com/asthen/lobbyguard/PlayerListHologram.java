@@ -10,15 +10,12 @@ import java.util.Locale;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.Bukkit;
-import org.bukkit.Color;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
 import org.bukkit.World;
 import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
-import org.bukkit.entity.Display;
-import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.TextDisplay;
 import org.bukkit.event.EventHandler;
@@ -27,15 +24,12 @@ import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.scheduler.BukkitTask;
-import org.bukkit.util.Transformation;
-import org.joml.AxisAngle4f;
-import org.joml.Vector3f;
 
 /**
  * Lista de jogadores online no lobby, em colunas lado a lado (padrão: 4 colunas x 5 linhas = 20 nomes).
  *
- * <p>Cada coluna é um Text Display separado, então o alinhamento não depende de espaços nem de fonte.
- * Os displays não são persistentes: não ficam salvos no mundo e são recriados sozinhos quando o chunk carrega.
+ * <p>Cada nome é um armor stand invisível com o nome visível (ver {@link Hologram}), o que aparece tanto
+ * para Java quanto para Bedrock (Geyser).
  */
 final class PlayerListHologram implements Listener {
 
@@ -45,6 +39,8 @@ final class PlayerListHologram implements Listener {
 
     private final LobbyGuard plugin;
     private final NamespacedKey tagKey;
+    private final NamespacedKey legacyTextDisplayKey;
+    private final Hologram hologram;
     private final File file;
     private YamlConfiguration saved;
     private BukkitTask task;
@@ -57,20 +53,16 @@ final class PlayerListHologram implements Listener {
     private String title;
     private String nameFormat;
     private String overflowFormat;
-    private float scale;
     private double columnSpacing;
-    private double titleOffset;
-    private double heightOffset;
-
-    // Entidades e último texto enviado (para só atualizar quando mudar)
-    private final TextDisplay[] columnDisplays = new TextDisplay[MAX_COLUMNS];
-    private final String[] columnText = new String[MAX_COLUMNS];
-    private TextDisplay header;
-    private String headerText;
+    private double lineSpacing;
+    private double titleGap;
+    private double height;
 
     PlayerListHologram(LobbyGuard plugin) {
         this.plugin = plugin;
-        this.tagKey = new NamespacedKey(plugin, "playerlist_display");
+        this.tagKey = new NamespacedKey(plugin, "holo_playerlist");
+        this.legacyTextDisplayKey = new NamespacedKey(plugin, "playerlist_display");
+        this.hologram = new Hologram(tagKey);
         this.file = new File(plugin.getDataFolder(), "lista.yml");
     }
 
@@ -81,7 +73,7 @@ final class PlayerListHologram implements Listener {
     void start() {
         loadConfig();
         Bukkit.getPluginManager().registerEvents(this, plugin);
-        sweep();
+        sweepAll();
         task = Bukkit.getScheduler().runTaskTimer(plugin, this::refresh, 20L, 20L);
     }
 
@@ -90,13 +82,13 @@ final class PlayerListHologram implements Listener {
             task.cancel();
             task = null;
         }
-        despawnAll();
+        hologram.clear();
     }
 
-    /** Chamado pelo /lobbyguard reload: relê a configuração e recria os displays. */
+    /** Chamado pelo /lobbyguard reload: relê a configuração e recria as linhas. */
     void reload() {
-        despawnAll();
-        sweep();
+        hologram.clear();
+        sweepAll();
         loadConfig();
         refresh();
     }
@@ -110,17 +102,30 @@ final class PlayerListHologram implements Listener {
         title = c.getString("playerlist.title", "&6&lJogadores Online &7({count})");
         nameFormat = c.getString("playerlist.name-format", "&f{player}");
         overflowFormat = c.getString("playerlist.overflow-format", "&7e mais {count}...");
-        scale = (float) Math.max(0.2, Math.min(8.0, c.getDouble("playerlist.scale", 1.0)));
         columnSpacing = Math.max(0.5, c.getDouble("playerlist.column-spacing", 3.0));
-        titleOffset = c.getDouble("playerlist.title-offset", 1.4);
-        heightOffset = c.getDouble("playerlist.height-offset", 1.0);
+        lineSpacing = Math.max(0.1, c.getDouble("playerlist.line-spacing", 0.27));
+        titleGap = c.getDouble("playerlist.title-gap", 0.5);
+        height = c.getDouble("playerlist.height", 2.2);
         saved = YamlConfiguration.loadConfiguration(file);
+    }
+
+    /** Apaga o que sobrou: armor stands desta lista e os Text Displays da versão anterior. */
+    private void sweepAll() {
+        Hologram.sweep(tagKey);
+        for (World w : Bukkit.getWorlds()) {
+            for (TextDisplay td : w.getEntitiesByClass(TextDisplay.class)) {
+                if (td.getPersistentDataContainer().has(legacyTextDisplayKey, PersistentDataType.BYTE)) {
+                    td.remove();
+                }
+            }
+        }
     }
 
     // ------------------------------------------------------------------
     // Posição (lista.yml)
     // ------------------------------------------------------------------
 
+    /** Ponto de referência: o centro da lista, na altura da primeira linha. */
     private Location base() {
         if (!saved.contains("world")) {
             return null;
@@ -129,7 +134,7 @@ final class PlayerListHologram implements Listener {
         if (w == null) {
             return null;
         }
-        return new Location(w, saved.getDouble("x"), saved.getDouble("y") + heightOffset,
+        return new Location(w, saved.getDouble("x"), saved.getDouble("y") + height,
                 saved.getDouble("z"), (float) saved.getDouble("yaw"), 0f);
     }
 
@@ -159,7 +164,7 @@ final class PlayerListHologram implements Listener {
     boolean handleCommand(CommandSender sender, String sub) {
         if (sub.equals("removelista")) {
             clearPosition();
-            despawnAll();
+            hologram.clear();
             sender.sendMessage(c("&aLista de jogadores removida."));
             return true;
         }
@@ -173,7 +178,7 @@ final class PlayerListHologram implements Listener {
             return true;
         }
         savePosition(p.getLocation());
-        despawnAll();
+        hologram.clear();
         refresh();
         p.sendMessage(c("&aLista de jogadores posicionada aqui. As colunas se abrem para os lados, "
                 + "lidas por quem está na frente de você (onde você está olhando)."));
@@ -201,12 +206,12 @@ final class PlayerListHologram implements Listener {
 
     private void refresh() {
         if (!enabled) {
-            despawnAll();
+            hologram.clear();
             return;
         }
         Location base = base();
         if (base == null) {
-            despawnAll();
+            hologram.clear();
             return;
         }
 
@@ -225,56 +230,18 @@ final class PlayerListHologram implements Listener {
             }
             shown.add(overflowFormat.replace("{count}", String.valueOf(total - (max - 1))));
         }
-
         int used = (shown.size() + rows - 1) / rows;
 
-        // Título
-        Location headerLoc = base.clone().add(0, titleOffset * scale, 0);
-        if (header == null || !header.isValid()) {
-            headerText = null; // display novo: precisa receber o texto de novo
+        List<Hologram.Line> lines = new ArrayList<>();
+        lines.add(new Hologram.Line(base.clone().add(0, titleGap, 0),
+                title.replace("{count}", String.valueOf(total))));
+        // Preenche coluna por coluna, de cima para baixo.
+        for (int k = 0; k < shown.size(); k++) {
+            int col = k / rows;
+            int row = k % rows;
+            lines.add(new Hologram.Line(columnLocation(base, col, used).add(0, -row * lineSpacing, 0), shown.get(k)));
         }
-        header = ensure(header, headerLoc);
-        if (header != null) {
-            String text = title.replace("{count}", String.valueOf(total));
-            if (!text.equals(headerText)) {
-                headerText = text;
-                header.text(LEGACY.deserialize(text));
-            }
-        }
-
-        // Colunas
-        for (int i = 0; i < MAX_COLUMNS; i++) {
-            if (i >= used) {
-                removeColumn(i);
-                continue;
-            }
-            Location loc = columnLocation(base, i, used);
-            if (columnDisplays[i] == null || !columnDisplays[i].isValid()) {
-                columnText[i] = null; // display novo: precisa receber o texto de novo
-            }
-            columnDisplays[i] = ensure(columnDisplays[i], loc);
-            TextDisplay td = columnDisplays[i];
-            if (td == null) {
-                continue;
-            }
-            if (td.getLocation().distanceSquared(loc) > 0.0001) {
-                td.teleport(loc);
-            }
-            // Toda coluna tem sempre `rows` linhas, para o topo das colunas ficar alinhado.
-            StringBuilder sb = new StringBuilder();
-            for (int r = 0; r < rows; r++) {
-                int idx = i * rows + r;
-                if (r > 0) {
-                    sb.append('\n');
-                }
-                sb.append(idx < shown.size() ? shown.get(idx) : " ");
-            }
-            String text = sb.toString();
-            if (!text.equals(columnText[i])) {
-                columnText[i] = text;
-                td.text(LEGACY.deserialize(text));
-            }
-        }
+        hologram.render(lines);
     }
 
     /** Nomes online em ordem alfabética (sem & e § para ninguém conseguir injetar cor). */
@@ -292,88 +259,16 @@ final class PlayerListHologram implements Listener {
     }
 
     /**
-     * Posição da coluna i entre `used` colunas, centradas. Quem salvou a posição ficou de frente para onde os
-     * jogadores vão ficar; esses jogadores olham no sentido contrário, então o "direita" deles é (cos, sin) do
+     * Posição da coluna i entre {@code used} colunas, centradas. Quem salvou a posição ficou de frente para onde
+     * os jogadores vão ficar; esses jogadores olham no sentido contrário, então o "direita" deles é (cos, sin) do
      * yaw salvo. A coluna 0 fica à esquerda de quem lê.
      */
     private Location columnLocation(Location base, int i, int used) {
         double rad = Math.toRadians(base.getYaw());
         double rightX = Math.cos(rad);
         double rightZ = Math.sin(rad);
-        double offset = (i - (used - 1) / 2.0) * columnSpacing * scale;
+        double offset = (i - (used - 1) / 2.0) * columnSpacing;
         return base.clone().add(rightX * offset, 0, rightZ * offset);
-    }
-
-    // ------------------------------------------------------------------
-    // Entidades
-    // ------------------------------------------------------------------
-
-    private boolean chunkLoaded(Location loc) {
-        World w = loc.getWorld();
-        return w != null && w.isChunkLoaded(loc.getBlockX() >> 4, loc.getBlockZ() >> 4);
-    }
-
-    /** Devolve o display atual se ainda existir; senão cria um novo (só se o chunk estiver carregado). */
-    private TextDisplay ensure(TextDisplay current, Location loc) {
-        if (current != null && current.isValid()) {
-            return current;
-        }
-        if (!chunkLoaded(loc)) {
-            return null;
-        }
-        return loc.getWorld().spawn(loc, TextDisplay.class, td -> {
-            td.setPersistent(false);
-            td.setGravity(false);
-            td.setInvulnerable(true);
-            td.getPersistentDataContainer().set(tagKey, PersistentDataType.BYTE, (byte) 1);
-            td.setBillboard(Display.Billboard.VERTICAL);
-            td.setAlignment(TextDisplay.TextAlignment.LEFT);
-            td.setShadowed(true);
-            td.setSeeThrough(false);
-            td.setDefaultBackground(false);
-            td.setBackgroundColor(Color.fromARGB(110, 0, 0, 0));
-            td.setBrightness(new Display.Brightness(15, 15));
-            td.setTransformation(new Transformation(
-                    new Vector3f(0f, 0f, 0f),
-                    new AxisAngle4f(0f, 0f, 0f, 1f),
-                    new Vector3f(scale, scale, scale),
-                    new AxisAngle4f(0f, 0f, 0f, 1f)));
-            td.text(Component.text(" "));
-        });
-    }
-
-    private void removeColumn(int i) {
-        if (columnDisplays[i] != null) {
-            columnDisplays[i].remove();
-            columnDisplays[i] = null;
-        }
-        columnText[i] = null;
-    }
-
-    private void despawnAll() {
-        for (int i = 0; i < MAX_COLUMNS; i++) {
-            removeColumn(i);
-        }
-        if (header != null) {
-            header.remove();
-            header = null;
-        }
-        headerText = null;
-    }
-
-    /** Apaga displays da lista que tenham sobrado (ex.: depois de um reload ou de um erro). */
-    private void sweep() {
-        for (World w : Bukkit.getWorlds()) {
-            for (TextDisplay td : w.getEntitiesByClass(TextDisplay.class)) {
-                if (isOurs(td)) {
-                    td.remove();
-                }
-            }
-        }
-    }
-
-    private boolean isOurs(Entity e) {
-        return e.getPersistentDataContainer().has(tagKey, PersistentDataType.BYTE);
     }
 
     private static Component c(String text) {
