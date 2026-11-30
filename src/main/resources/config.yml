@@ -40,11 +40,12 @@ survival:
   border-margin: 800    # distância mínima da borda do mundo (nunca sorteia mais perto que isso)
   pool-size: 5          # pontos seguros pré-carregados para o teleporte ser instantâneo
 
-# Lista de jogadores online no lobby, em colunas lado a lado (Text Display).
+# Lista de jogadores online no lobby, em colunas lado a lado.
+# Cada nome é um armor stand invisível com o nome visível (aparece para Java e para Bedrock via Geyser).
 # Posicione com /lobbyguard setlista: fique onde a lista vai ficar, de frente para onde os jogadores vão
 # ficar para ler, e rode o comando. As colunas se abrem para os lados, da esquerda para a direita de quem lê.
 # Máximo de nomes = columns x rows. Se passar disso, o último espaço mostra "e mais N...".
-# No Bedrock (via Geyser) só o texto aparece, como um nome flutuante: escala, fundo e brilho não valem.
+# Depois de mudar qualquer valor daqui, use /lobbyguard reload.
 playerlist:
   enabled: true
   only-lobby: false        # true = lista só quem está no lobby; false = todos os online do servidor
@@ -53,10 +54,25 @@ playerlist:
   title: "&6&lJogadores Online &7({count})"
   name-format: "&f{player}"
   overflow-format: "&7e mais {count}..."
-  scale: 1.0               # tamanho do texto (Java)
-  column-spacing: 3.0      # distância entre colunas, em blocos com scale 1.0 (é multiplicada pela escala)
-  title-offset: 1.4        # altura do título acima da lista; ajuste com /lobbyguard reload
-  height-offset: 1.0       # altura da lista acima de onde você estava ao usar setlista
+  column-spacing: 3.0      # distância entre colunas, em blocos
+  line-spacing: 0.27       # distância entre linhas, em blocos
+  title-gap: 0.5           # altura do título acima da primeira linha
+  height: 2.2              # altura da primeira linha acima de onde você estava ao usar setlista
+
+# Ranking de kills (top N jogadores com mais kills), como holograma no lobby.
+# Posicione com /lobbyguard setkills (fique no ponto desejado). Tira com /lobbyguard removekills.
+# Conta quando um jogador mata outro jogador; a contagem começa quando o plugin é instalado e fica em
+# plugins/LobbyGuard/ranking.yml. Para zerar: /lobbyguard resetkills confirm.
+killranking:
+  enabled: true
+  only-survival: true     # true = só conta kills feitas no mundo de sobrevivência
+  top: 3                  # quantos aparecem (de 1 a 10)
+  title: "&c&lTOP KILLS"
+  line-format: "&e{pos}º &f{player} &7- &c{kills}"   # {pos} {player} {kills}
+  empty-format: "&7{pos}º &8---"                     # linha sem jogador ainda
+  line-spacing: 0.27
+  title-gap: 0.5
+  height: 2.2
 
 # Neve do Natal (comando /neve). Só vale no lobby.
 snow:

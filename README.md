@@ -35,6 +35,9 @@ Extras para o conjunto funcionar: quem morre no mundo de sobrevivência (sem cam
 | `/lobbyguard setspawn` | Define o spawn do lobby |
 | `/lobbyguard setlista` | Põe a lista de jogadores online na sua posição (precisa estar no lobby) |
 | `/lobbyguard removelista` | Remove a lista de jogadores |
+| `/lobbyguard setkills` | Põe o ranking de kills na sua posição (precisa estar no lobby) |
+| `/lobbyguard removekills` | Tira o ranking de kills do lobby |
+| `/lobbyguard resetkills confirm` | Zera as kills de todos os jogadores |
 | `/lobbyguard reload` | Recarrega o `config.yml` |
 
 ## Lista de jogadores online
@@ -45,9 +48,20 @@ Mostra os jogadores online em colunas lado a lado (padrão: 4 colunas x 5 linhas
 2. As colunas se abrem para os lados, centradas na sua posição, da esquerda para a direita de quem lê. Os nomes saem em ordem alfabética.
 3. Com mais jogadores que o máximo, o último espaço mostra `e mais N...`.
 
-Tudo se ajusta na seção `playerlist` do `config.yml` (colunas, linhas, escala, espaçamento, textos) e vale depois de `/lobbyguard reload`. A posição fica em `plugins/LobbyGuard/lista.yml`.
+Tudo se ajusta na seção `playerlist` do `config.yml` (colunas, linhas, espaçamento, textos, altura) e vale depois de `/lobbyguard reload`. A posição fica em `plugins/LobbyGuard/lista.yml`.
 
-Cada coluna é um Text Display não persistente: não fica salvo no mundo e é recriado sozinho quando o chunk carrega. No Bedrock (Geyser) aparece só o texto, como um nome flutuante, sem escala nem fundo.
+Cada nome é um armor stand invisível com o nome visível (holograma clássico), que aparece para Java e para Bedrock via Geyser. Eles não ficam salvos no mundo e são recriados sozinhos quando o chunk carrega.
+
+## Ranking de kills
+
+Mostra no lobby os jogadores com mais kills (padrão: top 3), em um holograma com o título `TOP KILLS`.
+
+1. Vá ao ponto do lobby onde o ranking deve ficar e rode `/lobbyguard setkills`.
+2. Uma kill é contada quando um jogador mata outro jogador. Por padrão só vale no mundo de sobrevivência (`killranking.only-survival`).
+3. A contagem **começa quando o plugin é instalado**: kills antigas não entram. Ela fica em `plugins/LobbyGuard/ranking.yml`.
+4. `/lobbyguard removekills` tira o holograma do lobby sem apagar as kills. `/lobbyguard resetkills confirm` zera as kills de todos, sem volta.
+
+O formato das linhas, a quantidade de posições e a altura ficam na seção `killranking` do `config.yml`.
 
 ## Compilar
 

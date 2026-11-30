@@ -83,8 +83,8 @@ public final class LobbyGuard extends JavaPlugin implements Listener, TabExecuto
 
     private static final String BYPASS = "lobbyguard.bypass";
     private static final List<String> NEVE_SUBCOMMANDS = List.of("on", "off", "encher", "limpar", "status");
-    private static final List<String> SUBCOMMANDS =
-            List.of("setnpc", "removenpc", "setspawn", "setlista", "removelista", "reload");
+    private static final List<String> SUBCOMMANDS = List.of("setnpc", "removenpc", "setspawn",
+            "setlista", "removelista", "setkills", "removekills", "resetkills", "reload");
 
     private final Map<UUID, Long> cooldowns = new HashMap<>();
     private final Map<UUID, BukkitTask> returning = new HashMap<>();
@@ -92,6 +92,7 @@ public final class LobbyGuard extends JavaPlugin implements Listener, TabExecuto
     private final java.util.Set<UUID> voidPending = new java.util.HashSet<>();
 
     private PlayerListHologram playerList;
+    private KillRanking killRanking;
     private NamespacedKey npcKey;
     private File dataFile;
     private YamlConfiguration data;
@@ -172,12 +173,17 @@ public final class LobbyGuard extends JavaPlugin implements Listener, TabExecuto
 
         playerList = new PlayerListHologram(this);
         playerList.start();
+        killRanking = new KillRanking(this);
+        killRanking.start();
     }
 
     @Override
     public void onDisable() {
         if (playerList != null) {
             playerList.stop();
+        }
+        if (killRanking != null) {
+            killRanking.stop();
         }
     }
 
@@ -1087,12 +1093,17 @@ public final class LobbyGuard extends JavaPlugin implements Listener, TabExecuto
         if (sub.equals("reload")) {
             loadAll();
             playerList.reload();
+            killRanking.reload();
             sender.sendMessage(c("&aConfiguração recarregada."));
             return true;
         }
 
         if (sub.equals("setlista") || sub.equals("removelista")) {
             return playerList.handleCommand(sender, sub);
+        }
+
+        if (sub.equals("setkills") || sub.equals("removekills") || sub.equals("resetkills")) {
+            return killRanking.handleCommand(sender, sub, args);
         }
 
         if (sub.equals("removenpc")) {
@@ -1137,6 +1148,9 @@ public final class LobbyGuard extends JavaPlugin implements Listener, TabExecuto
         sender.sendMessage(c("&e/lobbyguard setspawn &7- define o spawn do lobby na sua posição"));
         sender.sendMessage(c("&e/lobbyguard setlista &7- põe a lista de jogadores online na sua posição (no lobby)"));
         sender.sendMessage(c("&e/lobbyguard removelista &7- remove a lista de jogadores"));
+        sender.sendMessage(c("&e/lobbyguard setkills &7- põe o ranking de kills na sua posição (no lobby)"));
+        sender.sendMessage(c("&e/lobbyguard removekills &7- tira o ranking de kills do lobby"));
+        sender.sendMessage(c("&e/lobbyguard resetkills confirm &7- zera as kills de todos"));
         sender.sendMessage(c("&e/lobbyguard reload &7- recarrega o config.yml"));
         return true;
     }
@@ -1151,6 +1165,9 @@ public final class LobbyGuard extends JavaPlugin implements Listener, TabExecuto
                     out.add(s);
                 }
             }
+        } else if (args.length == 2 && args[0].equalsIgnoreCase("resetkills")
+                && "confirm".startsWith(args[1].toLowerCase(Locale.ROOT))) {
+            out.add("confirm");
         }
         return out;
     }
