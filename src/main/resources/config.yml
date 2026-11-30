@@ -40,6 +40,24 @@ survival:
   border-margin: 800    # distância mínima da borda do mundo (nunca sorteia mais perto que isso)
   pool-size: 5          # pontos seguros pré-carregados para o teleporte ser instantâneo
 
+# Lista de jogadores online no lobby, em colunas lado a lado (Text Display).
+# Posicione com /lobbyguard setlista: fique onde a lista vai ficar, de frente para onde os jogadores vão
+# ficar para ler, e rode o comando. As colunas se abrem para os lados, da esquerda para a direita de quem lê.
+# Máximo de nomes = columns x rows. Se passar disso, o último espaço mostra "e mais N...".
+# No Bedrock (via Geyser) só o texto aparece, como um nome flutuante: escala, fundo e brilho não valem.
+playerlist:
+  enabled: true
+  only-lobby: false        # true = lista só quem está no lobby; false = todos os online do servidor
+  columns: 4               # de 1 a 8
+  rows: 5                  # de 1 a 20 (4 x 5 = 20 nomes)
+  title: "&6&lJogadores Online &7({count})"
+  name-format: "&f{player}"
+  overflow-format: "&7e mais {count}..."
+  scale: 1.0               # tamanho do texto (Java)
+  column-spacing: 3.0      # distância entre colunas, em blocos com scale 1.0 (é multiplicada pela escala)
+  title-offset: 1.4        # altura do título acima da lista; ajuste com /lobbyguard reload
+  height-offset: 1.0       # altura da lista acima de onde você estava ao usar setlista
+
 # Neve do Natal (comando /neve). Só vale no lobby.
 snow:
   density: 30              # flocos por jogador a cada 2 ticks (mais = mais neve e mais tráfego)

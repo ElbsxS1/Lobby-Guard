@@ -33,7 +33,21 @@ Extras para o conjunto funcionar: quem morre no mundo de sobrevivência (sem cam
 | `/lobbyguard setnpc` | Cria o NPC na sua posição (precisa estar no lobby) |
 | `/lobbyguard removenpc` | Remove o NPC de vez |
 | `/lobbyguard setspawn` | Define o spawn do lobby |
+| `/lobbyguard setlista` | Põe a lista de jogadores online na sua posição (precisa estar no lobby) |
+| `/lobbyguard removelista` | Remove a lista de jogadores |
 | `/lobbyguard reload` | Recarrega o `config.yml` |
+
+## Lista de jogadores online
+
+Mostra os jogadores online em colunas lado a lado (padrão: 4 colunas x 5 linhas = 20 nomes), com um título `Jogadores Online (N)`. Ela se atualiza quando alguém entra ou sai.
+
+1. Vá ao ponto do lobby onde a lista deve ficar e vire de frente para onde os jogadores vão ficar para ler. Rode `/lobbyguard setlista`.
+2. As colunas se abrem para os lados, centradas na sua posição, da esquerda para a direita de quem lê. Os nomes saem em ordem alfabética.
+3. Com mais jogadores que o máximo, o último espaço mostra `e mais N...`.
+
+Tudo se ajusta na seção `playerlist` do `config.yml` (colunas, linhas, escala, espaçamento, textos) e vale depois de `/lobbyguard reload`. A posição fica em `plugins/LobbyGuard/lista.yml`.
+
+Cada coluna é um Text Display não persistente: não fica salvo no mundo e é recriado sozinho quando o chunk carrega. No Bedrock (Geyser) aparece só o texto, como um nome flutuante, sem escala nem fundo.
 
 ## Compilar
 

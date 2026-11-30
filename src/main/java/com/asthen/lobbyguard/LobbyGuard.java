@@ -83,13 +83,15 @@ public final class LobbyGuard extends JavaPlugin implements Listener, TabExecuto
 
     private static final String BYPASS = "lobbyguard.bypass";
     private static final List<String> NEVE_SUBCOMMANDS = List.of("on", "off", "encher", "limpar", "status");
-    private static final List<String> SUBCOMMANDS = List.of("setnpc", "removenpc", "setspawn", "reload");
+    private static final List<String> SUBCOMMANDS =
+            List.of("setnpc", "removenpc", "setspawn", "setlista", "removelista", "reload");
 
     private final Map<UUID, Long> cooldowns = new HashMap<>();
     private final Map<UUID, BukkitTask> returning = new HashMap<>();
     private final Map<UUID, Location> returnStart = new HashMap<>();
     private final java.util.Set<UUID> voidPending = new java.util.HashSet<>();
 
+    private PlayerListHologram playerList;
     private NamespacedKey npcKey;
     private File dataFile;
     private YamlConfiguration data;
@@ -167,6 +169,16 @@ public final class LobbyGuard extends JavaPlugin implements Listener, TabExecuto
         Bukkit.getScheduler().runTaskTimer(this, this::ensureNpc, 100L, 100L);
         Bukkit.getScheduler().runTaskTimer(this, this::tickSnow, 20L, 2L);
         Bukkit.getScheduler().runTaskTimer(this, this::refillPool, 100L, 40L);
+
+        playerList = new PlayerListHologram(this);
+        playerList.start();
+    }
+
+    @Override
+    public void onDisable() {
+        if (playerList != null) {
+            playerList.stop();
+        }
     }
 
     private void loadAll() {
@@ -1074,8 +1086,13 @@ public final class LobbyGuard extends JavaPlugin implements Listener, TabExecuto
 
         if (sub.equals("reload")) {
             loadAll();
+            playerList.reload();
             sender.sendMessage(c("&aConfiguração recarregada."));
             return true;
+        }
+
+        if (sub.equals("setlista") || sub.equals("removelista")) {
+            return playerList.handleCommand(sender, sub);
         }
 
         if (sub.equals("removenpc")) {
@@ -1118,6 +1135,8 @@ public final class LobbyGuard extends JavaPlugin implements Listener, TabExecuto
         sender.sendMessage(c("&e/lobbyguard setnpc &7- cria o NPC na sua posição (no lobby)"));
         sender.sendMessage(c("&e/lobbyguard removenpc &7- remove o NPC"));
         sender.sendMessage(c("&e/lobbyguard setspawn &7- define o spawn do lobby na sua posição"));
+        sender.sendMessage(c("&e/lobbyguard setlista &7- põe a lista de jogadores online na sua posição (no lobby)"));
+        sender.sendMessage(c("&e/lobbyguard removelista &7- remove a lista de jogadores"));
         sender.sendMessage(c("&e/lobbyguard reload &7- recarrega o config.yml"));
         return true;
     }
