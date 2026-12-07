@@ -66,6 +66,7 @@ import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
+import org.bukkit.GameRules;
 import org.bukkit.event.weather.WeatherChangeEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.persistence.PersistentDataType;
@@ -480,7 +481,14 @@ public final class LobbyGuard extends JavaPlugin implements Listener, TabExecuto
         if (lobby == null) {
             return;
         }
-        lobby.setTime(fixedTime);
+        // O tempo não pode avançar: senão o ciclo de dia corre e o setTime abaixo fica puxando o céu de volta
+        // para o meio-dia a cada 2 segundos (o cliente mostra isso como pulos de céu).
+        if (lobby.getGameRuleValue(GameRules.ADVANCE_TIME) != Boolean.FALSE) {
+            lobby.setGameRule(GameRules.ADVANCE_TIME, false);
+        }
+        if (lobby.getTime() != fixedTime) {
+            lobby.setTime(fixedTime);
+        }
         if (lobby.hasStorm()) {
             lobby.setStorm(false);
         }
