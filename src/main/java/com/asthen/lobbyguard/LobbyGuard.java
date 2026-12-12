@@ -623,6 +623,20 @@ public final class LobbyGuard extends JavaPlugin implements Listener, TabExecuto
     public void onTeleportOut(PlayerTeleportEvent e) {
         Location from = e.getFrom();
         Location to = e.getTo();
+        PlayerTeleportEvent.TeleportCause cause = e.getCause();
+        if (cause == PlayerTeleportEvent.TeleportCause.END_PORTAL
+                || cause == PlayerTeleportEvent.TeleportCause.NETHER_PORTAL
+                || cause == PlayerTeleportEvent.TeleportCause.END_GATEWAY) {
+            // Saída por portal (ex.: sair do End) não é "voltar ao lobby": não grava a posição
+            // do End/Nether e, se o destino for o lobby, chega no spawn do lobby.
+            if (to != null && isLobby(to.getWorld())) {
+                Location spawn = lobbySpawn();
+                if (spawn != null) {
+                    e.setTo(spawn);
+                }
+            }
+            return;
+        }
         if (to != null && isSurvivalSide(from.getWorld()) && !isSurvivalSide(to.getWorld())) {
             saveSurvivalLocation(e.getPlayer(), from);
         }
@@ -673,6 +687,17 @@ public final class LobbyGuard extends JavaPlugin implements Listener, TabExecuto
     /** Quem morre na sobrevivência sem cama renasce em um ponto aleatório seguro dela. */
     @EventHandler
     public void onRespawn(PlayerRespawnEvent e) {
+        if (e.getRespawnReason() == PlayerRespawnEvent.RespawnReason.END_PORTAL) {
+            // Saiu do End pelo portal: se cair no lobby, vai para o spawn do lobby
+            Location dest = e.getRespawnLocation();
+            if (dest != null && isLobby(dest.getWorld())) {
+                Location spawn = lobbySpawn();
+                if (spawn != null) {
+                    e.setRespawnLocation(spawn);
+                }
+            }
+            return;
+        }
         if (e.isBedSpawn() || e.isAnchorSpawn()) {
             return; // quem tem cama/base renasce nela
         }
