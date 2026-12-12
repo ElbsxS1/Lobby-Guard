@@ -306,6 +306,19 @@ public final class LobbyGuard extends JavaPlugin implements Listener, TabExecuto
         return w != null && w.getName().equalsIgnoreCase(survivalName);
     }
 
+    /** Sobrevivência ou suas dimensões (Nether/End). Não inclui o lobby. */
+    private boolean isSurvivalSide(World w) {
+        if (w == null || isLobby(w)) {
+            return false;
+        }
+        if (isSurvival(w)) {
+            return true;
+        }
+        String n = w.getName().toLowerCase();
+        String base = survivalName.toLowerCase();
+        return n.equals(base + "_nether") || n.equals(base + "_the_end");
+    }
+
     // ------------------------------------------------------------------
     // Teleporte aleatório na sobrevivência
     // ------------------------------------------------------------------
@@ -416,10 +429,11 @@ public final class LobbyGuard extends JavaPlugin implements Listener, TabExecuto
 
     /** Guarda onde o jogador estava na sobrevivência (base) para ele voltar ali pelo NPC. */
     private void saveSurvivalLocation(Player p, Location l) {
-        if (l == null || !isSurvival(l.getWorld())) {
+        if (l == null || !isSurvivalSide(l.getWorld())) {
             return;
         }
         String k = p.getUniqueId().toString();
+        players.set(k + ".world", l.getWorld().getName());
         players.set(k + ".x", l.getX());
         players.set(k + ".y", l.getY());
         players.set(k + ".z", l.getZ());
@@ -429,8 +443,11 @@ public final class LobbyGuard extends JavaPlugin implements Listener, TabExecuto
     }
 
     private Location savedSurvivalLocation(Player p) {
-        World w = Bukkit.getWorld(survivalName);
         String k = p.getUniqueId().toString();
+        World w = Bukkit.getWorld(players.getString(k + ".world", survivalName));
+        if (w == null) {
+            w = Bukkit.getWorld(survivalName);
+        }
         if (w == null || !players.contains(k + ".x")) {
             return null;
         }
@@ -600,7 +617,7 @@ public final class LobbyGuard extends JavaPlugin implements Listener, TabExecuto
     public void onTeleportOut(PlayerTeleportEvent e) {
         Location from = e.getFrom();
         Location to = e.getTo();
-        if (to != null && isSurvival(from.getWorld()) && to.getWorld() != from.getWorld()) {
+        if (to != null && isSurvivalSide(from.getWorld()) && !isSurvivalSide(to.getWorld())) {
             saveSurvivalLocation(e.getPlayer(), from);
         }
     }
