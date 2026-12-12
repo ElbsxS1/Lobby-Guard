@@ -408,6 +408,12 @@ public final class LobbyGuard extends JavaPlugin implements Listener, TabExecuto
         return w.getSpawnLocation().add(0.5, 0, 0.5);
     }
 
+    /** Ponto seguro já pronto (pool) ou procurado na hora. */
+    private Location nextRandomSpot(World w) {
+        Location spot = spotPool.poll();
+        return spot != null ? spot : syncRandomSpot(w, 8);
+    }
+
     private void sendToRandomSpot(Player p, World w) {
         Location spot = spotPool.poll();
         if (spot != null) {
@@ -628,11 +634,11 @@ public final class LobbyGuard extends JavaPlugin implements Listener, TabExecuto
                 || cause == PlayerTeleportEvent.TeleportCause.NETHER_PORTAL
                 || cause == PlayerTeleportEvent.TeleportCause.END_GATEWAY) {
             // Saída por portal (ex.: sair do End) não é "voltar ao lobby": não grava a posição
-            // do End/Nether e, se o destino for o lobby, chega no spawn do lobby.
+            // do End/Nether e, se o destino for o lobby, manda para um ponto seguro da sobrevivência.
             if (to != null && isLobby(to.getWorld())) {
-                Location spawn = lobbySpawn();
-                if (spawn != null) {
-                    e.setTo(spawn);
+                World survival = Bukkit.getWorld(survivalName);
+                if (survival != null) {
+                    e.setTo(nextRandomSpot(survival));
                 }
             }
             return;
@@ -688,13 +694,13 @@ public final class LobbyGuard extends JavaPlugin implements Listener, TabExecuto
     @EventHandler
     public void onRespawn(PlayerRespawnEvent e) {
         if (e.getRespawnReason() == PlayerRespawnEvent.RespawnReason.END_PORTAL) {
-            // Saiu do End pelo portal: se cair no lobby, vai para o spawn do lobby
-            Location dest = e.getRespawnLocation();
-            if (dest != null && isLobby(dest.getWorld())) {
-                Location spawn = lobbySpawn();
-                if (spawn != null) {
-                    e.setRespawnLocation(spawn);
-                }
+            // Saiu do End pelo portal: cama/âncora se tiver; senão ponto aleatório da sobrevivência
+            if (e.isBedSpawn() || e.isAnchorSpawn()) {
+                return;
+            }
+            World survival = Bukkit.getWorld(survivalName);
+            if (survival != null) {
+                e.setRespawnLocation(nextRandomSpot(survival));
             }
             return;
         }
