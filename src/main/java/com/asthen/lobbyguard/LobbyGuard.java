@@ -320,7 +320,9 @@ public final class LobbyGuard extends JavaPlugin implements Listener, TabExecuto
             return true;
         }
         // Mundo principal: é para onde os portais do Nether/End devolvem o jogador
-        return w.equals(Bukkit.getWorlds().get(0));
+        String n = w.getName().toLowerCase();
+        return w.equals(Bukkit.getWorlds().get(0)) || n.equals("overworld") || n.equals("world")
+                || n.equals("minecraft:overworld");
     }
 
     // ------------------------------------------------------------------
