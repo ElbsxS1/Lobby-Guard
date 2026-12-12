@@ -314,9 +314,9 @@ public final class LobbyGuard extends JavaPlugin implements Listener, TabExecuto
         if (isSurvival(w)) {
             return true;
         }
-        String n = w.getName().toLowerCase();
-        String base = survivalName.toLowerCase();
-        return n.equals(base + "_nether") || n.equals(base + "_the_end");
+        // Nether/End de qualquer nome (survival_nether, world_nether, etc.)
+        World.Environment env = w.getEnvironment();
+        return env == World.Environment.NETHER || env == World.Environment.THE_END;
     }
 
     // ------------------------------------------------------------------
