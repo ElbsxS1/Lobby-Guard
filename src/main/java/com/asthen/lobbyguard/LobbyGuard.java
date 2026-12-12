@@ -306,7 +306,7 @@ public final class LobbyGuard extends JavaPlugin implements Listener, TabExecuto
         return w != null && w.getName().equalsIgnoreCase(survivalName);
     }
 
-    /** Sobrevivência ou suas dimensões (Nether/End). Não inclui o lobby. */
+    /** Sobrevivência, Nether/End e mundo principal (destino dos portais). Não inclui o lobby. */
     private boolean isSurvivalSide(World w) {
         if (w == null || isLobby(w)) {
             return false;
@@ -316,7 +316,11 @@ public final class LobbyGuard extends JavaPlugin implements Listener, TabExecuto
         }
         // Nether/End de qualquer nome (survival_nether, world_nether, etc.)
         World.Environment env = w.getEnvironment();
-        return env == World.Environment.NETHER || env == World.Environment.THE_END;
+        if (env == World.Environment.NETHER || env == World.Environment.THE_END) {
+            return true;
+        }
+        // Mundo principal: é para onde os portais do Nether/End devolvem o jogador
+        return w.equals(Bukkit.getWorlds().get(0));
     }
 
     // ------------------------------------------------------------------
